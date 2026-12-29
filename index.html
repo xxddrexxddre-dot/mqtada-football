@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MQTADA FOOTBALL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,Arial;display:flex;min-height:100vh;align-items:center;justify-content:center}
+#app{width:min(100vw,900px);padding:10px;text-align:center}h1{font-size:23px;margin:4px 0 8px;color:#ffe082}
+#bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-weight:700}
+#score{font-size:24px;background:#25354b;padding:5px 18px;border-radius:12px}
+#field{width:100%;aspect-ratio:1.55;background:#278447;border:5px solid #e8f2e9;border-radius:12px;display:block;touch-action:none}
+#help{font-size:12px;color:#d0d8e4;margin:8px 0}
+#controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;direction:ltr}
+#stick{width:116px;height:116px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff77;position:relative;touch-action:none}
+#knob{position:absolute;width:46px;height:46px;border-radius:50%;background:#ffffffaa;left:33px;top:33px}
+.buttons{display:flex;gap:10px}
+button{border:0;border-radius:50%;width:68px;height:68px;font-weight:800;color:#102030;background:#ffcf58;font-size:14px;touch-action:manipulation}
+button#pass{background:#9bd7ff}button:active{transform:scale(.95)}
+#status{font-size:13px;color:#b8c7d9;margin-top:8px}
+@media(min-width:700px){#controls{max-width:440px;margin:12px auto}#stick{width:100px;height:100px}#knob{left:27px;top:27px}}
+</style>
+</head>
+<body><main id="app">
+<h1>⚽ MQTADA FOOTBALL</h1>
+<div id="bar"><span>الأزرق</span><span id="score">0 - 0</span><span>الأحمر</span><span id="clock">05:00</span></div>
+<canvas id="field" width="900" height="580"></canvas>
+<div id="help">حرّك اللاعب بالعصا — زر تسديد للتسديد — تمرير لتمرير الكرة</div>
+<div id="controls">
+ <div id="stick"><div id="knob"></div></div>
+ <div class="buttons"><button id="pass">تمرير</button><button id="shoot">تسديد</button></div>
+</div>
+<div id="status">نسخة تجريبية: لاعب ضد الكمبيوتر على نفس الجهاز.</div>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('field'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),clockEl=document.getElementById('clock'),statusEl=document.getElementById('status');
+const W=900,H=580, goalTop=220,goalBottom=360;
+let score=[0,0],time=300,last=performance.now(),ended=false;
+const ball={x:450,y:290,vx:0,vy:0,r:10};
+const p1={x:260,y:290,vx:0,vy:0,r:18,color:'#168bff',num:7};
+const p2={x:640,y:290,vx:0,vy:0,r:18,color:'#f04444',num:10};
+const g1={x:35,y:290,color:'#b7e5ff'},g2={x:865,y:290,color:'#ffc0c0'};
+let input={x:0,y:0},joyActive=false,joyId=null;
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function movePlayer(p,dx,dy,speed){p.x=clamp(p.x+dx*speed,55, W-55);p.y=clamp(p.y+dy*speed,35,H-35)}
+function drawPlayer(p,label){ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(p.x,p.y+13,18,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText(label,p.x,p.y+5)}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#278447';ctx.fillRect(0,0,W,H);
+ for(let i=0;i<9;i++){ctx.fillStyle=i%2?'#2c8d4d':'#258044';ctx.fillRect(i*100,0,100,H)}
+ ctx.strokeStyle='#eaffef';ctx.lineWidth=4;ctx.strokeRect(18,18,W-36,H-36);ctx.beginPath();ctx.moveTo(450,18);ctx.lineTo(450,H-18);ctx.stroke();ctx.beginPath();ctx.arc(450,290,82,0,Math.PI*2);ctx.stroke();
+ ctx.strokeRect(18,185,125,210);ctx.strokeRect(W-143,185,125,210);
+ ctx.fillStyle='#dceeff';ctx.fillRect(0,goalTop,18,goalBottom-goalTop);ctx.fillStyle='#ffe1e1';ctx.fillRect(W-18,goalTop,18,goalBottom-goalTop);
+ // keeper AI follows ball vertically
+ g1.y+=(clamp(ball.y,goalTop+25,goalBottom-25)-g1.y)*.07;g2.y+=(clamp(ball.y,goalTop+25,goalBottom-25)-g2.y)*.07;
+ ctx.fillStyle=g1.color;ctx.fillRect(g1.x-9,g1.y-25,18,50);ctx.fillStyle=g2.color;ctx.fillRect(g2.x-9,g2.y-25,18,50);
+ drawPlayer(p1,'7');drawPlayer(p2,'10');
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#222';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#111';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.fillText('⚽',ball.x,ball.y+4);
+}
+function resetBall(){ball.x=450;ball.y=290;ball.vx=ball.vy=0;p1.x=260;p1.y=290;p2.x=640;p2.y=290}
+function collide(p){let dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy),min=p.r+ball.r;if(d<min){let nx=dx/(d||1),ny=dy/(d||1);ball.x=p.x+nx*min;ball.y=p.y+ny*min;ball.vx+=nx*2.1;ball.vy+=ny*2.1}}
+function action(power){let dx=ball.x-p1.x,dy=ball.y-p1.y,d=Math.hypot(dx,dy);if(d<78){let nx=dx/(d||1),ny=dy/(d||1);ball.vx+=nx*power;ball.vy+=ny*power;if(power>5){ball.vx+=3.5;} }}
+function frame(now){
+ let dt=Math.min((now-last)/1000,.04);last=now;
+ if(!ended){time-=dt;if(time<=0){time=0;ended=true;statusEl.textContent='انتهت المباراة!';}
+ movePlayer(p1,input.x,input.y,220*dt);
+ // computer follows ball, attacks left-side goal
+ let dx=ball.x-p2.x,dy=ball.y-p2.y,d=Math.hypot(dx,dy);
+ if(d>28)movePlayer(p2,dx/(d||1),dy/(d||1),145*dt);
+ if(d<42){ball.vx-=2.4;ball.vy+=(ball.y-p2.y)*.025}
+ collide(p1);collide(p2);
+ // goalkeepers
+ if(Math.abs(ball.x-g1.x)<18&&ball.y>g1.y-30&&ball.y<g1.y+30)ball.vx=Math.abs(ball.vx)*.7;
+ if(Math.abs(ball.x-g2.x)<18&&ball.y>g2.y-30&&ball.y<g2.y+30)ball.vx=-Math.abs(ball.vx)*.7;
+ ball.x+=ball.vx;ball.y+=ball.vy;ball.vx*=.985;ball.vy*=.985;
+ if(ball.y<30||ball.y>H-30){ball.y=clamp(ball.y,30,H-30);ball.vy*=-.75}
+ if(ball.x<5&&ball.y>goalTop&&ball.y<goalBottom){score[1]++;resetBall()}
+ else if(ball.x>W-5&&ball.y>goalTop&&ball.y<goalBottom){score[0]++;resetBall()}
+ else if(ball.x<25||ball.x>W-25){ball.x=clamp(ball.x,25,W-25);ball.vx*=-.7}
+ scoreEl.textContent=score[0]+' - '+score[1];clockEl.textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0');
+ }
+ draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById('shoot').addEventListener('pointerdown',()=>action(7));
+document.getElementById('pass').addEventListener('pointerdown',()=>action(3.5));
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+function joy(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,m=Math.hypot(dx,dy),max=35;if(m>max){dx=dx/m*max;dy=dy/m*max}input={x:dx/max,y:dy/max};knob.style.left=(r.width/2-23+dx)+'px';knob.style.top=(r.height/2-23+dy)+'px'}
+stick.addEventListener('pointerdown',e=>{joyActive=true;joyId=e.pointerId;stick.setPointerCapture(e.pointerId);joy(e)});
+stick.addEventListener('pointermove',e=>{if(joyActive&&e.pointerId===joyId)joy(e)});
+function endJoy(){joyActive=false;input={x:0,y:0};knob.style.left='33px';knob.style.top='33px'}
+stick.addEventListener('pointerup',endJoy);stick.addEventListener('pointercancel',endJoy);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')input.y=-1;if(e.key==='ArrowDown'||e.key==='s')input.y=1;if(e.key==='ArrowLeft'||e.key==='a')input.x=-1;if(e.key==='ArrowRight'||e.key==='d')input.x=1;if(e.key===' '){e.preventDefault();action(7)}});
+document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','w','s'].includes(e.key))input.y=0;if(['ArrowLeft','ArrowRight','a','d'].includes(e.key))input.x=0});
+})();
+</script></body></html>
